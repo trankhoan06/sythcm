@@ -1,0 +1,20 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{vb,vbproj,props,yml,yaml,json,md,sh,sql}]
+indent_style = space
+
+[*.vb]
+indent_size = 4
+
+[*.{vbproj,props,yml,yaml,json}]
+indent_size = 2
+
+[*.sln]
+end_of_line = crlf
+indent_style = tab

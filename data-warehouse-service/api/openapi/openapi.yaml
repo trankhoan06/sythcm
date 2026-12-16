@@ -1,0 +1,161 @@
+openapi: 3.0.3
+info:
+  title: data-warehouse-service
+  version: 0.1.0
+  description: |
+    Kho dữ liệu ngành Y tế – giai đoạn 1. Hợp đồng HTTP theo tài liệu
+    "Đặc tả API POST Kho dữ liệu SYTHCM" (KDL-YT-API-POST v1.0).
+    Mọi API dữ liệu dùng POST, JSON UTF-8 và Bearer Token. Mọi response
+    (thành công, nhận một phần, lỗi) dùng chung schema ApiResponse.
+servers:
+  - url: https://dw.medinet.org.vn
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Kiểm tra service đang chạy
+      security: []
+      responses:
+        '200':
+          description: Service đang chạy
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/XRequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, service, req_id]
+                properties:
+                  status: { type: string, example: ok }
+                  service: { type: string, example: data-warehouse-service }
+                  req_id: { type: string }
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+  # Các endpoint dữ liệu (/auth/token, /api/v1/medical-care, ...) thêm ở đây
+  # khi từng module được làm, theo mục 6 của tài liệu đặc tả.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: access_token lấy từ POST /auth/token, hiệu lực 3 giờ, không có refresh token.
+  headers:
+    XRequestId:
+      description: Mã request; lặp lại giá trị gửi lên nếu hợp lệ (^[A-Za-z0-9._:-]{1,128}$), nếu không thì sinh UUID.
+      schema: { type: string }
+  schemas:
+    ApiResponse:
+      type: object
+      required: [code, message, total, totalError, data]
+      properties:
+        code:
+          type: integer
+          description: Mã kết quả, thường trùng HTTP status.
+        message:
+          type: string
+        total:
+          type: integer
+          description: Số bản ghi đã được tiếp nhận và ghi vào kho.
+        totalError:
+          type: integer
+          description: Số bản ghi bị từ chối.
+        data:
+          type: array
+          description: Mỗi phần tử là một bản ghi bị từ chối; rỗng khi thành công toàn bộ.
+          items: { $ref: '#/components/schemas/RecordError' }
+    RecordError:
+      type: object
+      required: [stt, key, message, errorCount, errors]
+      properties:
+        stt:
+          type: integer
+          description: Vị trí bản ghi trong mảng data của request, bắt đầu từ 1.
+        key:
+          type: object
+          additionalProperties: true
+          description: Các trường khóa của bản ghi (vd MA_LK, MA_GCS).
+        message: { type: string }
+        errorCount: { type: integer }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+    FieldError:
+      type: object
+      required: [field, fieldName, rule, message]
+      properties:
+        field: { type: string, example: GIOI_TINH }
+        fieldName: { type: string, example: Giới tính }
+        rule:
+          type: string
+          enum: [REQUIRED, DATA_TYPE, MAX_LENGTH, FORMAT, CATALOG, DUPLICATE, LOGIC]
+        value:
+          nullable: true
+          description: Giá trị đã gửi.
+        message: { type: string, example: 'Giới tính "Nam" phải là số nguyên' }
+  responses:
+    Success:
+      description: Tiếp nhận thành công toàn bộ hoặc một phần; kiểm tra totalError.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiResponse' }
+          example: { code: 200, message: Thành công, total: 1, totalError: 0, data: [] }
+    ValidationError:
+      description: Request hoặc dữ liệu không hợp lệ, hoặc không bản ghi nào hợp lệ.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiResponse' }
+          example:
+            code: 400
+            message: Không tiếp nhận được bản ghi nào (0/1 bản ghi)
+            total: 0
+            totalError: 1
+            data:
+              - stt: 1
+                key: {}
+                message: Giới tính "Nam" phải là số nguyên
+                errorCount: 1
+                errors:
+                  - field: GIOI_TINH
+                    fieldName: Giới tính
+                    rule: DATA_TYPE
+                    value: Nam
+                    message: Giới tính "Nam" phải là số nguyên
+    Unauthorized:
+      description: Access Token thiếu, không hợp lệ hoặc hết hạn.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiResponse' }
+          example: { code: 401, message: 'Access Token thiếu, không hợp lệ hoặc hết hạn', total: 0, totalError: 0, data: [] }
+    NotFound:
+      description: Endpoint không tồn tại.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiResponse' }
+          example: { code: 404, message: Endpoint không tồn tại, total: 0, totalError: 0, data: [] }
+    MethodNotAllowed:
+      description: Sai phương thức.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiResponse' }
+          example: { code: 405, message: Phương thức không được hỗ trợ, total: 0, totalError: 0, data: [] }
+    PayloadTooLarge:
+      description: Gói dữ liệu vượt giới hạn dung lượng.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiResponse' }
+    UnsupportedMediaType:
+      description: Thiếu hoặc sai header Content-Type.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiResponse' }
+    InternalError:
+      description: Lỗi hệ thống tiếp nhận.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiResponse' }
+    ServiceUnavailable:
+      description: Kho dữ liệu tạm thời không ghi được; dữ liệu lần gửi này chưa được ghi nhận.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiResponse' }

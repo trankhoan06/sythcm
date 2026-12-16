@@ -1,0 +1,55 @@
+name: verify
+
+# The service lives in data-warehouse-service/; GitHub only loads workflows
+# from the repository root, so every path below points into that folder.
+# Same checks as local runs: sh ci/verify.sh (restore, format, build, test).
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    defaults:
+      run:
+        working-directory: data-warehouse-service
+    steps:
+      - uses: actions/checkout@v4
+
+      # Installs the SDK pinned in global.json; NuGet cache keyed by the lock files.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: data-warehouse-service/global.json
+          cache: true
+          cache-dependency-path: data-warehouse-service/**/packages.lock.json
+
+      - name: Verify
+        run: sh ci/verify.sh
+
+  # Independent of dotnet-verify, so it runs in parallel; layers cached between runs.
+  docker-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: data-warehouse-service
+          file: data-warehouse-service/Dockerfile
+          push: false
+          tags: data-warehouse-service:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

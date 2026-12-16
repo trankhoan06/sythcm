@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+.vs/
+bin/
+obj/
+/out/
+/.dotnet/
+TestResults/
+*.user
+coverage*.xml
