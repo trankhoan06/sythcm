@@ -1,14 +1,10 @@
 <Project>
-  <!-- Shared by every project: one toolchain and strict VB semantics. -->
+  <!-- Shared by every project: strict VB semantics. Target frameworks are set per project. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <OptionExplicit>On</OptionExplicit>
     <OptionStrict>On</OptionStrict>
     <OptionInfer>On</OptionInfer>
-    <OptionCompare>Binary</OptionCompare>
-    <Deterministic>true</Deterministic>
-    <InvariantGlobalization>true</InvariantGlobalization>
     <!-- Style rules run inside the normal build (-warnaserror in CI), so
          ci/verify.sh only needs the syntax-only "dotnet format whitespace". -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>

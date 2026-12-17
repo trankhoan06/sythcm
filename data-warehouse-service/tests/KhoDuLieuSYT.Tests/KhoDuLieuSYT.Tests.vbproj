@@ -1,24 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <RootNamespace>DataWarehouse.Api.Tests</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>KhoDuLieuSYT.Tests</RootNamespace>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
   <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-
-  <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
-    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\DataWarehouse.Api\DataWarehouse.Api.vbproj" />
+    <ProjectReference Include="..\..\src\KhoDuLieuSYT\KhoDuLieuSYT.vbproj" />
   </ItemGroup>
 
 </Project>

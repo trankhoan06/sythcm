@@ -16,21 +16,21 @@ step() {
 }
 
 step "dotnet restore"
-dotnet restore DataWarehouseService.sln || fail "dotnet restore failed"
+dotnet restore KhoDuLieuSYT.sln || fail "dotnet restore failed"
 
 step "dotnet format whitespace"
 # Syntax-only, no compile; style rules are enforced by the build below
 # (EnforceCodeStyleInBuild in Directory.Build.props).
-dotnet format whitespace DataWarehouseService.sln --verify-no-changes \
-  || fail "files need formatting; run dotnet format whitespace DataWarehouseService.sln"
+dotnet format whitespace KhoDuLieuSYT.sln --verify-no-changes \
+  || fail "files need formatting; run dotnet format whitespace KhoDuLieuSYT.sln"
 
 step "dotnet build"
 # Warnings are errors: Option Strict/Explicit problems must not slip through.
-dotnet build DataWarehouseService.sln -c Release --no-restore -warnaserror \
+dotnet build KhoDuLieuSYT.sln -c Release --no-restore -warnaserror \
   || fail "dotnet build failed"
 
 step "dotnet test"
-dotnet test DataWarehouseService.sln -c Release --no-build \
+dotnet test KhoDuLieuSYT.sln -c Release --no-build \
   || fail "dotnet test failed"
 
 echo

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- DLL cho HIS add reference. net45 chạy trên .NET Framework 4.5 → 4.8;
+       netstandard2.0 cho ứng dụng .NET (Core) và cho project test. -->
+  <PropertyGroup>
+    <TargetFrameworks>net45;netstandard2.0</TargetFrameworks>
+    <RootNamespace>KhoDuLieuSYT</RootNamespace>
+    <AssemblyName>KhoDuLieuSYT</AssemblyName>
+    <Version>1.0.0</Version>
+    <Description>Gửi dữ liệu lên Kho dữ liệu ngành Y tế SYTHCM theo đặc tả KDL-YT-API-POST v1.0.</Description>
+    <!-- KhoDuLieuSYT.xml đi kèm DLL để HIS có gợi ý (IntelliSense) cho từng trường. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <!-- Cho phép build net45 bằng dotnet SDK trên máy không cài targeting pack. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="KhoDuLieuSYT.Tests" />
+  </ItemGroup>
+
+</Project>

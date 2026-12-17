@@ -1,56 +1,75 @@
 # Cấu trúc source
 
-Khung ứng dụng VB.NET dựng theo layout của `water-works/reference-data-service` (Go), đổi sang
-ASP.NET Core. Mỗi thư mục Go có thư mục tương ứng:
+DLL `KhoDuLieuSYT.dll` để phần mềm HIS (VB.NET) add reference, gửi dữ liệu lên Kho dữ liệu ngành Y tế
+SYTHCM theo tài liệu [Đặc tả API Kho dữ liệu SYTHCM.docx](Đặc%20tả%20API%20Kho%20dữ%20liệu%20SYTHCM.docx)
+(KDL-YT-API-POST v1.0).
+
+## Thư mục
 
 ```text
-src/DataWarehouse.Api/
-  Program.vb              composition root (cmd/api): đọc config, mở PostgreSQL/Redis, chạy Kestrel
-  Config/                 cấu hình từ biến môi trường, .env cho LOCAL (internal/config)
-  Router/                 đăng ký service, middleware chung, /health, 404/405, nhóm /api/v1 (internal/router)
-  Middleware/             request id, access log, bắt exception (internal/middleware)
-  HandleError/            AppError, ApiResponse theo mục 5 tài liệu đặc tả (internal/handleError)
-  Pkg/Db/                 NpgsqlDataSource (internal/pkg/db)
-  Pkg/Redis/              StackExchange.Redis (internal/pkg/redis)
-  Modules/<Module>/       chưa có; tạo khi làm từng nhóm dữ liệu (internal/modules/<module>)
-    Model/                kiểu dữ liệu bản ghi, Validate() theo bảng trường của tài liệu đặc tả
-    Business/             use case và quy tắc nghiệp vụ; khai báo interface store, không biết DB
-    Repository/           cài đặt interface store bằng Npgsql
-  Transport/Http/         handler HTTP; JsonBody đọc {"data":[...]} dùng chung (internal/transport/http)
-tests/DataWarehouse.Api.Tests/   xUnit, cùng cây thư mục với src
-api/openapi/              hợp đồng HTTP
-db/migrations/            migration SQL (golang-migrate)
-ci/                       verify.sh dùng chung cho CI và máy local
-docs/                     tài liệu thiết kế
+data-warehouse-service/
+├── KhoDuLieuSYT.sln
+├── Directory.Build.props          # Option Strict/Explicit On, lock file NuGet
+├── global.json                    # SDK dùng để build
+├── .env.example                   # mẫu cấu hình: KDL_BASE_URL, KDL_USERNAME, KDL_PASSWORD
+├── ci/verify.sh                   # restore → format → build → test (CI chạy đúng script này)
+├── docs/
+│   ├── Đặc tả API Kho dữ liệu SYTHCM.docx
+│   └── source-structure.md        # file này
+├── src/KhoDuLieuSYT/              # project DLL (net45 + netstandard2.0)
+│   ├── KhoDuLieuSYT.vbproj
+│   ├── Core/
+│   │   ├── clsAPI.vb              # đọc cấu hình từ .env, lấy và giữ Access Token, gửi request
+│   │   ├── DotEnv.vb              # đọc file .env (nội bộ)
+│   │   ├── clsKDLBase.vb          # lớp cơ sở, có SEND_DATA()
+│   │   ├── clsKetQua.vb           # kết quả Sở trả về: clsKetQua, clsBanGhiLoi, clsLoiTruong
+│   │   ├── KdlJson.vb             # đọc/ghi JSON (nội bộ)
+│   │   └── HttpTransport.vb       # gửi HTTP POST (nội bộ)
+│   └── DuLieu/                    # mỗi API trong tài liệu là một class
+│       └── clsHoSoSucKhoe.vb      # mục 25 – API Hồ sơ sức khỏe điện tử
+└── tests/KhoDuLieuSYT.Tests/      # xUnit
+    └── SendDataTests.vb
 ```
 
-## Hướng phụ thuộc
+## Luồng gửi
 
-`Transport → Business ← Repository`, cả ba dùng `Model`. Business không import Npgsql hay
-Repository; Repository tham chiếu Business chỉ để cài đặt interface store.
+```text
+HIS gán property → objHoSo.SEND_DATA()
+  → đọc .env (KDL_BASE_URL, KDL_USERNAME, KDL_PASSWORD)
+  → clsAPI lấy Access Token (POST /auth/token, giữ lại dùng chung, hiệu lực 3 giờ)
+  → POST endpoint của class với body {"data":[...]}
+  → 401: lấy token mới, gửi lại một lần
+  → trả clsKetQua đúng như Sở trả về (code, message, total, totalError, data)
+```
 
-## Lỗi và response
+## Cách HIS dùng
 
-- Mọi response (thành công, nhận một phần, lỗi) là `ApiResponse`:
-  `{"code","message","total","totalError","data"}`. Format này lấy theo tài liệu đặc tả, không
-  dùng D2 envelope của reference-data-service.
-- Module không định nghĩa kiểu lỗi riêng. Dùng các factory của `HandleError.AppError`
-  (`InvalidRequest`, `NoValidRecord`, `Db`, `Internal`, `ForStatus`). `Db(ex)` trả 503 khi lỗi DB là
-  tạm thời (mất kết nối, timeout) theo mục 5.4, còn lại 500.
-  Transport chỉ `Throw`; `ExceptionMiddleware` ghi response.
-- Lỗi từng bản ghi dùng `RecordError`/`FieldError`, `rule` lấy từ `ValidationRules`.
-- Thông báo cho client đặt ở `HandleError/Messages.vb`.
+Chép `.env.example` thành `.env`, đặt cùng thư mục file `.exe` của HIS, điền địa chỉ API, tài khoản, mật khẩu.
+Trong code không gán địa chỉ hay tài khoản. Biến môi trường cùng tên (nếu có) được ưu tiên hơn file `.env`.
+Giá trị có dấu `#` hoặc khoảng trắng phải bọc trong nháy đơn (`KDL_PASSWORD='Abc #2025'`), không thì phần từ ` #`
+trở đi bị coi là chú thích.
 
-## Thêm một nhóm dữ liệu (ví dụ `medical-care`)
+```vb
+Dim objHoSo As New clsHoSoSucKhoe
+objHoSo.MA_CSKCB = "XXXX"
+objHoSo.MA_BN = "XXXXWWW"
+objHoSo.MA_HSSK = "CCCCCC"
+Dim ketQua = objHoSo.SEND_DATA()
+If Not ketQua.THANH_CONG Then
+    ' ketQua.HTTP_STATUS / ketQua.MESSAGE: lý do (sai tài khoản 401, Kho bận 503...)
+    ' ketQua.DATA(i).ERRORS: trường nào lỗi, lý do gì
+End If
+```
 
-1. Migration bảng trong `db/migrations/`.
-2. `Modules/MedicalCare/Model`: lớp bản ghi theo bảng trường của tài liệu đặc tả (mục 8.2), và
-   `Validate()` trả `RecordError` cho từng bản ghi.
-3. `Modules/MedicalCare/Business`: use case "nhận lô bản ghi": validate, kiểm tra trùng, ghi các
-   bản ghi hợp lệ, trả `ApiResponse` (200 khi có bản ghi ghi được; `AppError.NoValidRecord` khi
-   không bản ghi nào hợp lệ).
-4. `Modules/MedicalCare/Repository`: ghi bằng `NpgsqlDataSource` (lấy qua DI).
-5. `Transport/Http`: handler gọi `JsonBody.ReadDataAsync` (trả từng bản ghi dạng `JsonElement`), rồi
-   gọi use case. Model đọc giá trị từ `JsonElement` trong `Validate()` để sai kiểu chỉ thành lỗi
-   `DATA_TYPE` của bản ghi đó, không làm hỏng cả lô.
-6. Đăng ký route trong `AppRouter.MapApiV1`, thêm path vào `api/openapi/openapi.yaml`.
+## Quy ước
+
+- Tên class: `cls` + tên nhóm dữ liệu không dấu, ví dụ `clsHoSoSucKhoe`.
+- Tên property: đúng tên trường (cột "Chỉ tiêu") trong tài liệu, phân biệt hoa thường.
+- Kiểu: "Chuỗi" → `String`, "Số" → `Decimal?`. Trường không có dữ liệu để `Nothing`, gửi lên là `null`.
+- Không tự kiểm tra dữ liệu, trùng hay danh mục: Kho dữ liệu kiểm tra và trả lỗi trong `clsKetQua`.
+
+## Thêm một API
+
+1. Tạo `src/KhoDuLieuSYT/DuLieu/cls<TenNhom>.vb`, `Inherits clsKDLBase`.
+2. Override `ENDPOINT` bằng endpoint ở mục 6 tài liệu.
+3. Mỗi dòng bảng trường của API là một property, giữ đúng tên, kiểu và thứ tự.
