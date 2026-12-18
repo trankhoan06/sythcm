@@ -1,6 +1,6 @@
 Imports Xunit
 
-' clsAPI giữ cấu hình và token ở dạng Shared: chạy test tuần tự.
+' clsAPI dùng biến Shared nên chạy tuần tự
 <Assembly: CollectionBehavior(DisableTestParallelization:=True)>
 
 Public Class SendDataTests
@@ -45,7 +45,7 @@ Public Class SendDataTests
         Assert.Equal("https://kdl.test/auth/token", fake.Requests(0).Url)
         Assert.Equal("https://kdl.test/api/v1/electronic-health-records", fake.Requests(1).Url)
         Assert.Equal("T1", fake.Requests(1).Token)
-        ' Trường không gán vẫn gửi null; số không có ".0".
+        ' Trường không gán gửi null, số không có .0
         Assert.Contains("""MA_BN"":""BN01""", fake.Requests(1).Body)
         Assert.Contains("""GIOI_TINH"":1,", fake.Requests(1).Body)
         Assert.Contains("""MA_CSKCB"":null", fake.Requests(1).Body)
@@ -137,6 +137,35 @@ Public Class SendDataTests
         Dim ex = Assert.Throws(Of InvalidOperationException)(Function() New clsHoSoSucKhoe().SEND_DATA())
 
         Assert.Contains("https", ex.Message)
+        Assert.Empty(fake.Requests)
+    End Sub
+
+    <Fact>
+    Public Sub SendData_NhieuBanGhi_GuiMotRequest()
+        Dim fake = Setup()
+        fake.Responses.Enqueue(New HttpPhanHoi(200, TokenOk))
+        fake.Responses.Enqueue(New HttpPhanHoi(200, "{""code"":200,""message"":""Thành công"",""total"":2,""totalError"":0,""data"":[]}"))
+        Dim baoCao As New List(Of clsBenhTatTuVong) From {
+            New clsBenhTatTuVong With {.MA_ICD10 = "A00", .TRANG_THAI = 2},
+            New clsBenhTatTuVong With {.MA_ICD10 = "A01", .TRANG_THAI = 2}
+        }
+
+        Dim ketQua = clsBenhTatTuVong.SEND_DATA(baoCao)
+
+        Assert.True(ketQua.THANH_CONG)
+        Assert.Equal(2, fake.Requests.Count)
+        Assert.Equal("https://kdl.test/api/v1/morbidity-mortality", fake.Requests(1).Url)
+        Dim data = Newtonsoft.Json.Linq.JObject.Parse(fake.Requests(1).Body)("data")
+        Assert.Equal(2, data.Count())
+        Assert.Equal("A01", CStr(data(1)("MA_ICD10")))
+    End Sub
+
+    <Fact>
+    Public Sub SendData_NhieuBanGhi_RongHoacCoNothing_BaoLoi()
+        Dim fake = Setup()
+
+        Assert.Throws(Of ArgumentException)(Function() clsBenhTatTuVong.SEND_DATA(New List(Of clsBenhTatTuVong) From {Nothing}))
+        Assert.Throws(Of ArgumentException)(Function() clsBenhTatTuVong.SEND_DATA(New List(Of clsBenhTatTuVong)))
         Assert.Empty(fake.Requests)
     End Sub
 

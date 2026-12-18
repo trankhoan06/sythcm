@@ -1,9 +1,7 @@
 Imports System.IO
 Imports System.Text
 
-' Đọc cấu hình KEY=VALUE từ file .env (không bắt buộc có file). Biến môi trường cùng tên luôn được ưu tiên.
-' Hỗ trợ: dòng trống, dòng "# ...", tiền tố "export ", giá trị bọc "..." hoặc '...', chú thích " # ..." sau giá trị.
-' Thông báo lỗi chỉ nêu số dòng / tên biến, không bao giờ in giá trị (có thể là mật khẩu).
+' Đọc file .env, biến môi trường cùng tên được ưu tiên hơn.
 Friend NotInheritable Class DotEnv
 
     Private ReadOnly _duongDan As String
@@ -34,7 +32,6 @@ Friend NotInheritable Class DotEnv
         Return env
     End Function
 
-    ' Giá trị bắt buộc: biến môi trường trước, rồi tới file .env; thiếu hoặc rỗng thì báo tên biến.
     Friend Function LayBatBuoc(key As String) As String
         Dim value = Lay(key)
         If String.IsNullOrWhiteSpace(value) Then
@@ -43,7 +40,6 @@ Friend NotInheritable Class DotEnv
         Return value
     End Function
 
-    ' Giá trị không bắt buộc: Nothing khi không có.
     Friend Function Lay(key As String) As String
         Dim value = Environment.GetEnvironmentVariable(key)
         If Not String.IsNullOrEmpty(value) Then Return value
