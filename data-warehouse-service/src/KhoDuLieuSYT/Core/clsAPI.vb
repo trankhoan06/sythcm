@@ -3,12 +3,7 @@ Imports System.IO
 Imports System.Security.Cryptography
 Imports System.Text
 
-''' <summary>
-''' Access Token và gửi request (mục 7 tài liệu đặc tả). Địa chỉ API, tài khoản, mật khẩu đọc từ file .env
-''' đặt cùng thư mục file chạy của HIS (xem .env.example): KDL_BASE_URL, KDL_USERNAME, KDL_PASSWORD,
-''' KDL_TIMEOUT_GIAY (không bắt buộc, mặc định 100 giây).
-''' Token được giữ lại dùng chung; khi API dữ liệu trả 401 (token hết hạn) sẽ tự lấy token mới và gửi lại một lần.
-''' </summary>
+''' <summary>Lấy token và gửi request. Cấu hình đọc từ file .env (xem .env.example).</summary>
 Public NotInheritable Class clsAPI
 
     Private Const EndpointToken As String = "/auth/token"
@@ -20,7 +15,6 @@ Public NotInheritable Class clsAPI
 
     Private Shared ReadOnly TokenLock As New Object()
     Private Shared _token As String
-    ' Token cấp cho tài khoản nào: sửa .env sang địa chỉ/tài khoản khác thì lấy token mới.
     Private Shared _tokenCuaTaiKhoan As String
 
     Private Sub New()
@@ -43,13 +37,12 @@ Public NotInheritable Class clsAPI
         Dim ketQua = Post(ketNoi, endpoint, token, body)
         If ketQua.HTTP_STATUS <> 401 Then Return ketQua
 
-        ' Mục 5.4 / 7.4: 401 thì lấy lại token rồi gửi lại.
+        ' Token hết hạn thì lấy lại rồi gửi lại một lần
         token = GetToken(ketNoi, token, loi)
         If token Is Nothing Then Return loi
         Return Post(ketNoi, endpoint, token, body)
     End Function
 
-    ' tokenBiTuChoi: token server vừa trả 401, bắt buộc lấy token khác. Trả Nothing và gán loi khi lấy token thất bại.
     Private Shared Function GetToken(ketNoi As KetNoi, tokenBiTuChoi As String, ByRef loi As clsKetQua) As String
         SyncLock TokenLock
             If _token IsNot Nothing AndAlso _token <> tokenBiTuChoi AndAlso _tokenCuaTaiKhoan = ketNoi.TaiKhoan Then
@@ -74,13 +67,13 @@ Public NotInheritable Class clsAPI
         End SyncLock
     End Function
 
-    ' Đọc .env mỗi lượt gửi: sửa file không cần khởi động lại HIS.
+    ' Đọc lại mỗi lần gửi, sửa .env không cần mở lại HIS
     Private Shared Function DocCauHinh() As KetNoi
         Dim env = DotEnv.Doc(DuongDanEnv)
 
         Dim baseUrl = env.LayBatBuoc("KDL_BASE_URL").Trim().TrimEnd("/"c)
         Dim diaChi As Uri = Nothing
-        ' Mục 2 tài liệu: chỉ HTTPS, không truyền dữ liệu thật qua HTTP. http chỉ cho phép với localhost (thử nghiệm).
+        ' Chỉ cho http với localhost
         If Not Uri.TryCreate(baseUrl, UriKind.Absolute, diaChi) OrElse
             Not (diaChi.Scheme = Uri.UriSchemeHttps OrElse (diaChi.Scheme = Uri.UriSchemeHttp AndAlso diaChi.IsLoopback)) Then
             Throw New InvalidOperationException("KDL_BASE_URL phải là địa chỉ https:// đầy đủ.")
@@ -101,8 +94,7 @@ Public NotInheritable Class clsAPI
         Return KdlJson.ParseKetQua(Transport.Post(ketNoi.BaseUrl & endpoint, token, body, ketNoi.TimeoutMs))
     End Function
 
-    ' .NET Framework 4.5-4.7.2: SHA256.Create() trả SHA256Managed, bị chặn khi Windows bật chính sách FIPS.
-    ' SHA256CryptoServiceProvider dùng thư viện mã hoá của Windows, chạy được cả khi bật FIPS.
+    ' SHA256Managed bị lỗi khi Windows bật FIPS
     Private Shared Function TaoSha256() As SHA256
 #If NETFRAMEWORK Then
         Return New SHA256CryptoServiceProvider()
@@ -111,7 +103,6 @@ Public NotInheritable Class clsAPI
 #End If
     End Function
 
-    ' Cấu hình đọc một lần cho cả lượt gửi, để token và dữ liệu luôn đi cùng một tài khoản, một địa chỉ.
     Private NotInheritable Class KetNoi
         Public Sub New(baseUrl As String, username As String, password As String, timeoutMs As Integer)
             Me.BaseUrl = baseUrl
@@ -125,7 +116,7 @@ Public NotInheritable Class clsAPI
         Public ReadOnly Property Password As String
         Public ReadOnly Property TimeoutMs As Integer
 
-        ' Dấu vân tay SHA-256 của địa chỉ + tài khoản + mật khẩu: so được tài khoản mà không giữ mật khẩu trong biến Shared.
+        ' Lưu hash, không giữ mật khẩu gốc
         Public ReadOnly Property TaiKhoan As String
             Get
                 Using sha = TaoSha256()

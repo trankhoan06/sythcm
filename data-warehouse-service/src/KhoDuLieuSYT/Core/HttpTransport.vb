@@ -15,11 +15,11 @@ Friend NotInheritable Class HttpPhanHoi
 End Class
 
 Friend Interface IHttpTransport
-    ' accessToken = Nothing: không gửi header Authorization (API lấy token).
+    ' accessToken = Nothing khi gọi /auth/token
     Function Post(url As String, accessToken As String, body As String, timeoutMs As Integer) As HttpPhanHoi
 End Interface
 
-' HttpWebRequest chạy đồng bộ, không dính deadlock khi HIS (WinForms) gọi từ luồng giao diện.
+' Dùng HttpWebRequest đồng bộ cho HIS gọi từ UI thread không bị deadlock
 Friend NotInheritable Class WebRequestTransport
     Implements IHttpTransport
 
@@ -27,16 +27,14 @@ Friend NotInheritable Class WebRequestTransport
 
 #If NETFRAMEWORK Then
     Shared Sub New()
-        ' HIS build cho .NET Framework 4.5-4.6 mặc định chỉ có SSL3/TLS 1.0: bổ sung TLS 1.2 (giữ các giao thức đang bật).
-        ' Giá trị 0 (SystemDefault, HIS build cho 4.7+) để hệ điều hành tự chọn: không đụng tới, tránh ép cả HIS chỉ còn TLS 1.2.
+        ' .NET 4.5-4.6 chưa bật TLS 1.2. Bằng 0 là để Windows tự chọn thì thôi.
         If CInt(ServicePointManager.SecurityProtocol) <> 0 Then
             ServicePointManager.SecurityProtocol = ServicePointManager.SecurityProtocol Or SecurityProtocolType.Tls12
         End If
     End Sub
 #End If
 
-    ' Mọi lỗi mạng (kể cả đứt kết nối giữa chừng khi đang đọc/ghi body) đều ra WebException,
-    ' đúng như SEND_DATA mô tả, để HIS chỉ cần bắt một loại.
+    ' Đứt kết nối giữa chừng cũng ném WebException
     Public Function Post(url As String, accessToken As String, body As String, timeoutMs As Integer) As HttpPhanHoi _
         Implements IHttpTransport.Post
         Try
@@ -56,10 +54,9 @@ Friend NotInheritable Class WebRequestTransport
         request.Method = "POST"
         request.ContentType = "application/json; charset=utf-8"
         request.Accept = "application/json"
-        ' Không tự đi theo redirect: 3xx có thể đưa body (kể cả mật khẩu) sang địa chỉ http. Trả 3xx về như response thường.
+        ' Không follow redirect, tránh gửi mật khẩu sang http
         request.AllowAutoRedirect = False
-        ' Tự kiểm tra chứng chỉ cho request này: HIS có đặt ServicePointManager.ServerCertificateValidationCallback
-        ' bỏ qua chứng chỉ (cho cổng khác) thì DLL vẫn không gửi mật khẩu, dữ liệu bệnh nhân tới chứng chỉ giả.
+        ' Không dùng callback chung của HIS (có thể đang bỏ qua lỗi chứng chỉ)
         request.ServerCertificateValidationCallback = AddressOf ChungChiHopLe
         request.Timeout = timeoutMs
         request.ReadWriteTimeout = timeoutMs
@@ -75,7 +72,7 @@ Friend NotInheritable Class WebRequestTransport
         Try
             response = DirectCast(request.GetResponse(), HttpWebResponse)
         Catch ex As WebException When TypeOf ex.Response Is HttpWebResponse
-            ' 4xx/5xx vẫn có body JSON của Kho dữ liệu: trả về như response bình thường.
+            ' 4xx/5xx vẫn có body JSON
             response = DirectCast(ex.Response, HttpWebResponse)
         End Try
 

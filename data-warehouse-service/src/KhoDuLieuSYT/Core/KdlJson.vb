@@ -2,18 +2,16 @@ Imports System.Globalization
 Imports System.IO
 Imports Newtonsoft.Json
 
-' Serializer riêng tạo bằng JsonSerializer.Create: không bị JsonConvert.DefaultSettings của HIS
-' (camelCase, TypeNameHandling...) làm đổi tên trường hay body gửi đi.
+' Serializer riêng, không ăn theo JsonConvert.DefaultSettings của HIS
 Friend Module KdlJson
 
-    ' null được gửi đúng là null (mục 5.1); số Decimal ghi gọn (1 chứ không phải 1.0).
+    ' Giữ null khi gửi, decimal ghi 1 chứ không phải 1.0
     Private ReadOnly Writer As JsonSerializer = JsonSerializer.Create(New JsonSerializerSettings With {
         .NullValueHandling = NullValueHandling.Include,
         .Converters = New List(Of JsonConverter) From {New CompactDecimalConverter()}
     })
 
-    ' Giữ nguyên giá trị server trả: không tự đổi chuỗi ngày thành DateTime.
-    ' null trong response bỏ qua, giữ list/dictionary rỗng khởi tạo sẵn (DATA, KEY, ERRORS không bao giờ Nothing).
+    ' Bỏ qua null để DATA/KEY/ERRORS không bị Nothing
     Private ReadOnly Reader As JsonSerializer = JsonSerializer.Create(New JsonSerializerSettings With {
         .NullValueHandling = NullValueHandling.Ignore,
         .DateParseHandling = DateParseHandling.None,
@@ -35,7 +33,7 @@ Friend Module KdlJson
         Return Deserialize(Of TokenResponse)(body)?.AccessToken
     End Function
 
-    ' Response không phải JSON (ví dụ trang lỗi của proxy) vẫn trả về: CODE = HTTP status, MESSAGE = nội dung.
+    ' Body không phải JSON thì để nguyên vào MESSAGE
     Friend Function ParseKetQua(phanHoi As HttpPhanHoi) As clsKetQua
         Dim ketQua = Deserialize(Of clsKetQua)(phanHoi.Body)
         If ketQua Is Nothing Then ketQua = New clsKetQua With {.CODE = phanHoi.Status, .MESSAGE = phanHoi.Body}
@@ -44,7 +42,6 @@ Friend Module KdlJson
         Return ketQua
     End Function
 
-    ' Nothing khi body rỗng hoặc không phải JSON đúng dạng.
     Private Function Deserialize(Of T As Class)(body As String) As T
         If String.IsNullOrEmpty(body) Then Return Nothing
         Try
